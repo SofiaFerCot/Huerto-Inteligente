@@ -74,9 +74,6 @@ La app trae seis tipos: Planta de interior (el de por defecto), Interior de somb
 
 La humedad del suelo no tiene un porcentaje universal (depende de la calibración del sensor). Para fijar el mínimo: riega, deja secar y mira qué porcentaje marca el sensor cuando los primeros 2,5 cm de tierra están secos.
 
-## Limitaciones (para la memoria)
 
-- El nombre no es un inicio de sesión: no protege nada. Basta para una casa.
-- El bróker es público: cualquiera podría leer o cambiar la lista de la casa. En un sistema real, bróker con usuario y contraseña.
 - Las gráficas propias de la app solo muestran las lecturas desde que se abrió; el historial completo está en Grafana.
 - Si la app está cerrada cuando salta una alerta, no la ve; para eso están Telegram y el estado en directo de cada planta.
