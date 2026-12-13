@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huerto Inteligente</title>
+<meta name="theme-color" content="#1f4d36">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cercana y tranquila, para cualquier persona que cuida plantas en casa
+   IDEA: la etiqueta de la maceta que te dice cómo está tu planta
+   PICTURE: la ficha de cada planta con una frase grande y un círculo de agua
+   COLOUR and TYPE: verde hoja, azul agua para el riego, ámbar para avisos; Nunito
+   LAYOUT: cabecera verde con el saludo, tarjetas debajo, barra de navegación abajo en el móvil */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f6f1,#0f1813);--card:light-dark(#ffffff,#18251d);--ink:light-dark(#16261c,#e7f0e9);
+--soft:light-dark(#5b6c61,#9fb2a5);--line:light-dark(#dde6da,#27392e);--hoja:#1f4d36;--brote:#9ed36a;
+--ok:light-dark(#2e7d43,#6dc380);--agua:light-dark(#1e6fb0,#72b4ec);--aviso:light-dark(#b8730b,#f0b54d);--off:light-dark(#7d8781,#8f9b94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,Nunito,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+a{color:inherit}button,input,select{font:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:0 max(4vw,16px)}
+:focus-visible{outline:3px solid var(--brote);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--hoja);color:#eef6ef;padding:18px 0 22px}
+.top .fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.saludo{font-size:clamp(26px,6vw,38px);font-weight:800;line-height:1.1;margin:0;margin-right:auto}
+.sub{color:#cfe3d3;margin:6px 0 0;font-size:16px}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff40;border-radius:99px;padding:6px 12px;font-size:14px;color:#d9eadc;text-decoration:none;min-height:36px}
+.pill i{width:9px;height:9px;border-radius:50%;background:#9aa;flex:none}
+.pill[data-s=ok] i{background:#8be29a}.pill[data-s=conectando] i{background:#f0c050}.pill[data-s=error] i{background:#ff7b6b}
+</style>
+<header class="top">
+ <div class="wrap">
+  <div class="fila"><h1 class="saludo"><a id="saludo" href="#perfil" style="text-decoration:none;display:inline-flex;align-items:center;gap:12px" title="Tu perfil">Huerto Inteligente</a></h1><a class="pill" id="pill" href="#ajustes" data-s="off"><i></i><span id="pillTxt">Sin conexión</span></a><button class="pill" id="aPortada" type="button" style="background:none;cursor:pointer;font:inherit;font-size:14px" title="Volver a la portada">Portada</button></div>
+  <p class="sub" id="resumen"></p>
+ </div>
+</header>
+
+<main id="vista" class="wrap"></main>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 10px;text-decoration:none;color:var(--soft);font-size:13px;font-weight:600;min-height:56px}
+.nav a[aria-current=page]{color:var(--hoja)}
+:root[data-theme=dark] .nav a[aria-current=page]{color:var(--brote)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .nav a[aria-current=page]{color:var(--brote)}}
+.nav svg{width:24px;height:24px}
+</style>
+<nav class="nav" aria-label="Secciones">
+ <a href="#" data-n="mias"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21v-8"/><path d="M12 13c0-5 3-8 8-8 0 5-3 8-8 8z"/><path d="M12 15c0-4-3-6-7-6 0 4 3 6 7 6z"/></svg>Mis plantas</a>
+ <a href="#casa" data-n="casa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>La casa</a>
+ <a href="#anadir" data-n="anadir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Añadir</a>
+ <a href="#ajustes" data-n="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>Ajustes</a>
+</nav>
+
+<style>
+.titulo{font-size:22px;font-weight:800;margin:24px 0 12px}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
+.tarj{display:block;text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;transition:transform .15s}
+.tarj:hover{transform:translateY(-2px)}
+.tarj .cab{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft)}
+.tarj h3{margin:6px 0 2px;font-size:20px;line-height:1.2}
+.estado{font-weight:800;font-size:18px;margin-top:10px}
+.barra{height:8px;border-radius:99px;background:var(--line);margin:10px 0 6px;position:relative;overflow:hidden}
+.barra .r{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.barra .v{position:absolute;left:0;top:0;bottom:0;border-radius:99px}
+.peq{font-size:14px;color:var(--soft)}
+.k-ok{color:var(--ok)}.k-agua{color:var(--agua)}.k-aviso{color:var(--aviso)}.k-off{color:var(--off)}
+.b-ok{background:var(--ok)}.b-agua{background:var(--agua)}.b-aviso{background:var(--aviso)}.b-off{background:var(--off)}
+.av{display:inline-grid;place-items:center;border-radius:50%;flex:none;vertical-align:middle}
+.av svg{width:62%;height:62%}
+.avatares{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px;margin-top:8px}
+.avatares button{border:3px solid transparent;border-radius:50%;padding:0;background:none;cursor:pointer;width:64px;height:64px}
+.avatares button[aria-pressed=true]{border-color:var(--ink)}
+.chip{font-size:12px;font-weight:800;border-radius:99px;padding:2px 8px;background:color-mix(in srgb,var(--aviso) 20%,transparent);color:var(--aviso)}
+.vacio{background:var(--card);border:1px dashed var(--line);border-radius:18px;padding:28px;text-align:center;color:var(--soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;border:0;padding:8px 18px;font-weight:800;cursor:pointer;background:var(--hoja);color:#fff;text-decoration:none}
+.btn.sec{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.btn.peligro{background:transparent;border:1px solid var(--line);color:#c0392b}
+</style>
+
+<style>
+.ficha{padding-bottom:20px}
+.volver{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--soft);font-weight:600;margin-top:12px}
+.cabecera{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:center}
+.cabecera h2{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0}
+.frase{font-size:clamp(24px,5vw,32px);font-weight:800;line-height:1.15;margin:14px 0 6px}
+.anillo{justify-self:center;width:min(210px,60vw);aspect-ratio:1;position:relative}
+.anillo svg{width:100%;height:100%;transform:rotate(-90deg)}
+.anillo div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.anillo b{font-size:44px;font-weight:800;line-height:1}
+.alerta{margin:16px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--aviso) 16%,var(--card));border:1px solid color-mix(in srgb,var(--aviso) 45%,transparent)}
+.consejo{margin:16px 0 0;padding:14px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.indic{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.ind{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.ind span{font-size:14px;color:var(--soft)}.ind b{display:block;font-size:24px;font-weight:800;white-space:nowrap}
+.ind small{font-weight:800}
+.graf{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.tabs button{min-height:40px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:4px 14px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--hoja);color:#fff;border-color:var(--hoja)}
+.fig{position:relative;height:190px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.grafana{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+.grafana iframe{width:100%;height:340px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.acciones{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+@media(max-width:700px){.cabecera{grid-template-columns:1fr}.indic{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+
+<style>
+.form{max-width:560px;padding-bottom:20px}
+.form label{display:block;font-weight:800;margin:16px 0 6px}
+.form input[type=text],.form input[type=url],.form select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:var(--card);color:var(--ink);font-size:16px}
+.form .ayuda{font-size:14px;color:var(--soft);margin:6px 0 0}
+.form .chk{display:flex;gap:10px;align-items:center;font-weight:600;min-height:44px}
+.form .chk input{width:22px;height:22px}
+.error{color:#c0392b;font-size:14px;margin:6px 0 0;min-height:1em}
+body.sin-sesion .nav,body.sin-sesion .top{display:none}
+.marca{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.marca .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;color:#1d3b2a;text-decoration:none}
+.marca .logo svg{width:30px;height:30px}
+.marca .estado-con{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#3d5a48;background:#ffffffb3;border-radius:99px;padding:4px 10px}
+.marca .estado-con i{width:8px;height:8px;border-radius:50%;background:#9aa}
+.marca .estado-con[data-s=ok] i{background:#2e9e4a}.marca .estado-con[data-s=conectando] i{background:#e0a020}.marca .estado-con[data-s=error] i{background:#e0503a}
+.entrada>.marca{padding:0 4px}
+.entrada>.marca .logo{color:var(--ink)}.entrada>.marca .estado-con{color:var(--soft);background:var(--card)}
+.disenador{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-top:8px}
+.disenador .vista-previa{display:grid;justify-items:center;gap:6px}
+.muestras{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.muestras button{width:40px;height:40px;border-radius:50%;border:3px solid transparent;cursor:pointer;padding:0;display:grid;place-items:center;background:none}
+.muestras button[aria-pressed=true]{border-color:var(--ink)}
+.rejilla-px{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(260px,100%);aspect-ratio:1;touch-action:none;user-select:none;padding:4px;border-radius:12px}
+.rejilla-px span{border-radius:3px;background:#ffffff26;cursor:pointer}
+.rejilla-px span.on{background:#fff}
+@media(max-width:560px){.disenador{grid-template-columns:1fr}}
+body.sin-sesion{padding-bottom:24px}
+.entrada{max-width:560px;margin:18px auto 0;text-align:center}
+.portada{background:#dff1ff;border-radius:26px;overflow:hidden;padding:30px 20px 0}
+.portada h2{color:#1d3b2a;margin-top:0}
+.entrada .portada p.lema{color:#3d5a48}
+.portada .botones{max-width:360px;margin:0 auto}
+.portada .btn.sec{background:#fff;color:#1f4d36;border:0}
+.portada .escena{border-radius:0;margin:8px -20px 0;width:calc(100% + 40px)}
+.escena{display:block;width:100%;height:auto;border-radius:26px;background:#dff1ff}
+.entrada h2{font-size:clamp(28px,7vw,40px);line-height:1.1;margin:18px 0 6px}
+.entrada p.lema{color:var(--soft);margin:0 0 18px;font-size:17px}
+.entrada .botones{display:grid;gap:10px}
+.entrada .btn{min-height:54px;font-size:18px;border-radius:18px}
+.entrada form{text-align:left}
+.entrada label{display:block;font-weight:800;margin:16px 0 6px}
+.entrada input[type=text]{width:100%;min-height:52px;border:1px solid var(--line);border-radius:14px;padding:8px 14px;font-size:18px;background:var(--card);color:var(--ink)}
+.codigo{font-size:clamp(28px,8vw,40px);font-weight:800;letter-spacing:.02em;background:var(--card);border:2px dashed var(--brote);border-radius:18px;padding:14px;margin:14px 0;word-break:break-all}
+.gente{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+.mece{transform-box:fill-box;transform-origin:50% 100%;animation:mece 4s ease-in-out infinite}
+.mece.b{animation-duration:5s;animation-delay:-1.5s}.mece.c{animation-duration:3.6s;animation-delay:-.7s}
+@keyframes mece{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.abeja{animation:vuela 9s linear infinite}
+@keyframes vuela{0%{transform:translate(0,0)}25%{transform:translate(60px,-14px)}50%{transform:translate(120px,4px)}75%{transform:translate(60px,16px)}100%{transform:translate(0,0)}}
+</style>
+
+<script src="mqtt.min.js"></script>
+<script>
+{
+// ====================================================================
+// 1. CATÁLOGO DE TIPOS DE PLANTA
+// Cada tipo tiene sus rangos ideales: agua en la tierra (%), luz de día (lux)
+// y temperatura (°C). Los valores de luz y temperatura salen de guías de
+// servicios de extensión universitarios (EE. UU.):
+//   - Luz: pies-candela de las fuentes x 10,76 = lux.
+//   - Temperatura: °F de las fuentes pasados a °C.
+//   - Agua en la tierra: no hay un porcentaje universal (depende de la
+//     calibración del sensor). Se fija midiendo con el sensor cuando los
+//     primeros 2,5 cm de tierra están secos (NYBG, U. Minnesota).
+// Los usuarios pueden crear más tipos desde la app (sección «Tipos de planta»).
+// ====================================================================
+const TIPOS_BASE = {
+  interior:  {nombre:'Planta de interior', suelo:[30,85], luz:[540,10800], temp:[15,25],
+              fuente:'Luz baja-media: U. Missouri y U. Minnesota. 18-24 °C de día y daños por debajo de 10 °C: Iowa State. Suelo: umbrales del ESP32 y Grafana.'},
+  sombra:    {nombre:'Interior de sombra', suelo:[40,70], luz:[540,2700], temp:[15,25],
+              fuente:'Poca luz, 50-250 pies-candela: U. Missouri.'},
+  tropical:  {nombre:'Tropical (monstera)', suelo:[50,80], luz:[2700,10800], temp:[21,27],
+              fuente:'Luz media, 250-1.000 pies-candela: U. Minnesota. 21-27 °C de día: U. Maryland.'},
+  aromatica: {nombre:'Aromática (albahaca, menta)', suelo:[30,70], luz:[10800,65535], temp:[15,25],
+              fuente:'6-8 horas de sol directo: Penn State e Iowa State.'},
+  cactus:    {nombre:'Cactus o suculenta', suelo:[10,40], luz:[5400,65535], temp:[16,27],
+              fuente:'Luz alta, 500-1.000 pies-candela: U. Maryland. 16-27 °C: South Dakota State.'},
+  general:   {nombre:'General (umbrales del ESP32)', suelo:[30,85], luz:[200,65535], temp:[15,25],
+              fuente:'Mismos umbrales que el ESP32 y las alertas de Grafana.'}
+};
+
+// ====================================================================
+// 2. AJUSTES (se guardan en el móvil)
+// ====================================================================
+const DEF = {
+  nombre: '',
+  broker: 'wss://broker.emqx.io:8084/mqtt',
+  temaDatos: 'testtopic/Huerto_Inteligente',
+  temaAlertas: 'huerto_inteligente/uo295515/alertas',
+  jardin: '', jardinNombre: '',
+  grafana: '', incrustar: false, demo: true
+};
+const leer = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch (e) { return d; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let cfg = {...DEF, ...leer('huerto.cfg', {})};
+// Cada jardín (casa) tiene su propio grupo de temas MQTT a partir de su código.
+// Añadir un jardín nuevo no requiere tocar el código: solo cambia el prefijo.
+const temasDe = cod => ({casa:`huerto_inteligente/${cod}/casa`, tipos:`huerto_inteligente/${cod}/tipos`,
+  personas:`huerto_inteligente/${cod}/personas`, info:`huerto_inteligente/${cod}/info`});
+function aplicarJardin() {
+  const T = temasDe(cfg.jardin || 'sin-jardin');
+  cfg.temaCasa = T.casa; cfg.temaTipos = T.tipos; cfg.temaPersonas = T.personas; cfg.temaInfo = T.info;
+}
+// Quien ya usaba la app antes de los jardines sigue en el suyo (código uo295515)
+if (cfg.nombre && !cfg.jardin) cfg.jardin = 'uo295515';
+// «Mis jardines»: los jardines en los que has entrado desde este dispositivo, con tu nombre e icono en cada uno
+if (!Array.isArray(cfg.jardines)) cfg.jardines = [];
+function recordarJardin() {
+  if (!cfg.jardin || !cfg.nombre) return;
+  const datos = {cod:cfg.jardin, nombre:cfg.jardinNombre || '', persona:cfg.nombre, icono:normAvatar(personas[cfg.nombre]) || null};
+  const i = cfg.jardines.findIndex(j => j.cod === cfg.jardin);
+  if (i >= 0) cfg.jardines[i] = datos; else cfg.jardines.push(datos);
+  guardar('huerto.cfg', cfg);
+}
+aplicarJardin();
+setTimeout(recordarJardin, 0);
+let casa = leer('huerto.casa', []);            // [{id, planta, tipo, sensor, cuida}]
+let tiposPropios = leer('huerto.tipos', {});  // tipos creados por los usuarios (se comparten por MQTT)
+let personas = leer('huerto.personas', {});    // nombre -> icono elegido (se comparte por MQTT)
+
+// ====================================================================
+// ICONOS DE PERFIL: cada persona elige uno. Son dibujos sencillos (SVG)
+// sobre un círculo de color, así no hace falta ninguna imagen externa.
+// ====================================================================
+const AVATARES = {
+  hoja:   {color:'#2e7d43', dibujo:'<path d="M5 19C5 10 11 5 20 4c-1 9-6 15-15 15z"/><path d="M5 19l8-8" stroke="#2e7d43" stroke-width="1.6" fill="none"/>'},
+  flor:   {color:'#c2477d', dibujo:'<circle cx="12" cy="6" r="3.2"/><circle cx="18" cy="12" r="3.2"/><circle cx="12" cy="18" r="3.2"/><circle cx="6" cy="12" r="3.2"/><circle cx="12" cy="12" r="2.6" fill="#f7d65a"/>'},
+  cactus: {color:'#5c8f3a', dibujo:'<rect x="9.5" y="3" width="5" height="18" rx="2.5"/><rect x="4" y="8" width="4" height="7" rx="2"/><rect x="16" y="6" width="4" height="7" rx="2"/><rect x="6" y="13" width="4" height="2.5"/><rect x="14" y="11" width="4" height="2.5"/>'},
+  sol:    {color:'#d98a10', dibujo:'<circle cx="12" cy="12" r="4.5"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></g>'},
+  gota:   {color:'#1e6fb0', dibujo:'<path d="M12 3c3.5 4.5 6 7.8 6 11a6 6 0 0 1-12 0c0-3.2 2.5-6.5 6-11z"/>'},
+  seta:   {color:'#b0442c', dibujo:'<path d="M3 12a9 7 0 0 1 18 0z"/><rect x="9.5" y="12" width="5" height="8" rx="1.5"/>'},
+  arbol:  {color:'#3a6b4f', dibujo:'<circle cx="12" cy="9" r="6"/><rect x="10.8" y="13" width="2.4" height="8" rx="1"/>'},
+  maceta: {color:'#a0603a', dibujo:'<path d="M6 13h12l-1.5 8h-9z"/><rect x="5" y="11" width="14" height="3" rx="1"/><path d="M12 11V6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M12 7c0-2 2-3.5 4.5-3.5 0 2.5-2 3.5-4.5 3.5z"/>'},
+  tulipan:   {color:'#c2477d', dibujo:'<path d="M7 5l2.5 3L12 4l2.5 4L17 5v5a5 5 0 0 1-10 0z"/><path d="M12 15v6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'},
+  girasol:   {color:'#d98a10', dibujo:'<g><circle cx="12" cy="4.5" r="2.6"/><circle cx="17.3" cy="6.7" r="2.6"/><circle cx="19.5" cy="12" r="2.6"/><circle cx="17.3" cy="17.3" r="2.6"/><circle cx="12" cy="19.5" r="2.6"/><circle cx="6.7" cy="17.3" r="2.6"/><circle cx="4.5" cy="12" r="2.6"/><circle cx="6.7" cy="6.7" r="2.6"/></g><circle cx="12" cy="12" r="4.6" fill="#7a4a10"/>'},
+  abeja:     {color:'#d98a10', dibujo:'<ellipse cx="9" cy="7" rx="3" ry="2.5" opacity=".75"/><ellipse cx="15" cy="7" rx="3" ry="2.5" opacity=".75"/><ellipse cx="12" cy="14" rx="7.5" ry="5.5"/><path d="M10 9v10M14 9v10" stroke="#d98a10" stroke-width="2"/>'},
+  mariquita: {color:'#e5484d', dibujo:'<circle cx="12" cy="6" r="3"/><circle cx="12" cy="13.5" r="7"/><path d="M12 7v13.5" stroke="#e5484d" stroke-width="1.5"/><g fill="#e5484d"><circle cx="8.8" cy="11.5" r="1.5"/><circle cx="15.2" cy="11.5" r="1.5"/><circle cx="9.3" cy="16.3" r="1.5"/><circle cx="14.7" cy="16.3" r="1.5"/></g>'},
+  mariposa:  {color:'#1e6fb0', dibujo:'<path d="M12 12C9 5 3 4 3.5 9s5 5 8.5 3zM12 12c3-7 9-8 8.5-3s-5 5-8.5 3zM12 12c-3 2-7 4-5 7.5S11 18 12 15zM12 12c3 2 7 4 5 7.5S13 18 12 15z"/><rect x="11.3" y="7" width="1.4" height="12" rx=".7" fill="#0c447c"/>'},
+  caracol:   {color:'#7b5cd6', dibujo:'<path d="M3 19h15c2 0 3-1 3-2.5V15l-2 2H5z"/><circle cx="11" cy="11.5" r="6.2"/><path d="M11 11.5a1.8 1.8 0 1 1 1.8 1.8 3.5 3.5 0 1 1 1.7-3" stroke="#7b5cd6" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M19 15l.5-4M21 16l1.5-3.5" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>'},
+  fresa:     {color:'#e5484d', dibujo:'<path d="M12 21c-5-3-7.5-7-6.5-10.5S10 7 12 8.5c2-1.5 5.5-1.5 6.5 2S17 18 12 21z"/><path d="M8 7l4 2 4-2-2-1.2L12 4l-2 1.8z" fill="#9ed36a"/><g fill="#e5484d"><circle cx="10" cy="12" r=".9"/><circle cx="14" cy="12" r=".9"/><circle cx="12" cy="15" r=".9"/><circle cx="10" cy="17.3" r=".9"/><circle cx="14" cy="17.3" r=".9"/></g>'},
+  tomate:    {color:'#e5484d', dibujo:'<circle cx="12" cy="13.5" r="7.5"/><path d="M7.5 7.5L12 9.5l4.5-2-2 2.8 1.2 2.2-3.7-1.6-3.7 1.6 1.2-2.2z" fill="#5fae55"/>'},
+  zanahoria: {color:'#d98a10', dibujo:'<path d="M15 8L4.5 20.5C8 20.5 13 17 17 11.5z"/><path d="M15.5 8c0-3 1-5 3-5.5M16.5 9.5c2-1.3 4-1.3 5 .5M15 7.5c-1.5-1.8-1.5-3.8-.5-5" stroke="#9ed36a" stroke-width="1.8" fill="none" stroke-linecap="round"/>'},
+  nube:      {color:'#1e6fb0', dibujo:'<path d="M7 18.5a4.2 4.2 0 0 1-.4-8.4 5.5 5.5 0 0 1 10.6-1.4 4.6 4.6 0 0 1 .3 9.8z"/>'},
+  arcoiris:  {color:'#7b5cd6', dibujo:'<g fill="none" stroke-width="2.4" stroke-linecap="round"><path d="M3 18a9 9 0 0 1 18 0" stroke="#fff"/><path d="M6.2 18a5.8 5.8 0 0 1 11.6 0" stroke="#ffd54a"/><path d="M9.4 18a2.6 2.6 0 0 1 5.2 0" stroke="#9ed36a"/></g>'},
+  luna:      {color:'#1d2b24', dibujo:'<path d="M15 3a9 9 0 1 0 6 13.5A7.2 7.2 0 0 1 15 3z"/><circle cx="19" cy="5.5" r="1"/><circle cx="21" cy="9.5" r=".7"/>'}
+};
+// Tipos de iconos, para que cada persona elija entre los que más le gustan
+const CATEGORIAS = {
+  plantas: {nombre:'Plantas', iconos:['hoja', 'flor', 'tulipan', 'girasol', 'cactus', 'arbol', 'maceta', 'seta']},
+  bichos:  {nombre:'Bichos del jardín', iconos:['abeja', 'mariquita', 'mariposa', 'caracol']},
+  huerta:  {nombre:'Huerta', iconos:['fresa', 'tomate', 'zanahoria']},
+  cielo:   {nombre:'Cielo', iconos:['sol', 'nube', 'gota', 'arcoiris', 'luna']}
+};
+// Un icono se guarda como {d: dibujo, c: color de fondo} y, si lo ha dibujado la persona,
+// {d:'pix', c, p:'0101…'} con 100 cuadritos (10 x 10). También vale el formato antiguo («cactus»).
+const COLORES = ['#2e7d43', '#5c8f3a', '#3a6b4f', '#1e6fb0', '#7b5cd6', '#c2477d', '#e5484d', '#d98a10', '#a0603a', '#1d2b24'];
+function normAvatar(v) {
+  if (typeof v === 'string') return AVATARES[v] ? {d:v, c:AVATARES[v].color} : null;
+  if (!v || typeof v !== 'object' || !/^#[0-9a-f]{6}$/i.test(v.c || '')) return null;
+  if (AVATARES[v.d] || v.d === 'ini') return {d:v.d, c:v.c};
+  if (v.d === 'pix' && /^[01]{100}$/.test(v.p || '')) return {d:'pix', c:v.c, p:v.p};
+  return null;
+}
+// Si una persona aún no ha elegido icono, se le asigna uno fijo a partir de su nombre
+function avatarDe(nombre) {
+  const propio = normAvatar(personas[nombre]);
+  if (propio) return propio;
+  const ids = Object.keys(AVATARES); let h = 0;
+  for (const c of String(nombre)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return normAvatar(ids[h % ids.length]);
+}
+function avatarHTML(nombre, tam = 28, forzado = null) {
+  const a = normAvatar(forzado) || avatarDe(nombre);
+  let dibujo;
+  if (a.d === 'pix') dibujo = [...a.p].map((b, i) => b === '1' ? `<rect x="${2 + (i % 10) * 2}" y="${2 + Math.floor(i / 10) * 2}" width="2" height="2"/>` : '').join('');
+  else if (a.d === 'ini') dibujo = `<text x="12" y="16.5" text-anchor="middle" font-size="13" font-weight="800" font-family="Nunito,system-ui,sans-serif">${esc((String(nombre).trim()[0] || '?').toUpperCase())}</text>`;
+  else dibujo = AVATARES[a.d].dibujo;
+  const ancho = a.d === 'pix' ? '78%' : '62%';
+  return `<span class="av" style="width:${tam}px;height:${tam}px;background:${a.c}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff" style="width:${ancho};height:${ancho}">${dibujo}</svg></span>`;
+}
+const lecturas = {};                           // sensor -> {d: último dato, t: hora, hist: []}
+const alertas = {};                            // sensor -> {nombreAlerta: {texto, desde}}
+const vistos = new Set();                      // sensores detectados en el bróker
+
+// ====================================================================
+// 3. UTILIDADES
+// ====================================================================
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v, d = 0) => Number.isFinite(v) ? v.toLocaleString('es-ES', {maximumFractionDigits:d, minimumFractionDigits:d}) : '—';
+const nuevoId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const todosTipos = () => ({...TIPOS_BASE, ...tiposPropios});
+const tipoDe = p => todosTipos()[p.tipo] || TIPOS_BASE.interior;   // si el tipo no existe, se usa «Planta de interior»
+function hace(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'hace menos de un minuto' : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h ${m % 60} min`;
+}
+const esDeDia = () => { const h = new Date().getHours(); return h >= 9 && h < 18; };
+
+// ====================================================================
+// 4. ESTADO DE UNA PLANTA: lo que la app le "dice" al usuario
+// ====================================================================
+const MIN_SIN_DATOS = 5;   // minutos sin datos para considerar el sensor desconectado
+function estado(p) {
+  const L = lecturas[p.sensor];
+  if (!L) return {k:'off', corto:'Sin datos', frase:'Todavía no sé nada de mi sensor', consejo:'Comprueba que el sensor está encendido y conectado al WiFi (LED verde).'};
+  if ((Date.now() - L.t) / 60000 > MIN_SIN_DATOS)
+    return {k:'off', corto:'Sensor desconectado', frase:'Mi sensor no responde', consejo:'Mira el LED del sensor: si está en rojo, ha perdido el WiFi o el bróker.'};
+  const T = tipoDe(p), d = L.d;
+  if (d.suelo < T.suelo[0]) return {k:'agua', corto:'Tengo sed', frase:'Tengo sed', consejo:'Riégala hoy: echa el agua poco a poco hasta que la tierra quede húmeda.'};
+  if (d.suelo > T.suelo[1]) return {k:'aviso', corto:'Demasiada agua', frase:'Tengo los pies empapados', consejo:'No la riegues hasta que la tierra se seque un poco.'};
+  if (d.temp < T.temp[0]) return {k:'aviso', corto:'Tengo frío', frase:'Tengo frío', consejo:'Apártala de ventanas abiertas y corrientes de aire.'};
+  if (d.temp > T.temp[1]) return {k:'aviso', corto:'Tengo calor', frase:'Tengo calor', consejo:'Aléjala del radiador o del sol directo.'};
+  if (esDeDia() && d.lux < T.luz[0]) return {k:'aviso', corto:'Necesito luz', frase:'Necesito más luz', consejo:'Acércala a una ventana durante el día.'};
+  return {k:'ok', corto:'Estoy bien', frase:'Estoy a gusto', consejo:'Todo en orden. Vuelve a mirarla mañana.'};
+}
+const alertasDe = p => Object.entries({...(alertas['*'] || {}), ...(alertas[p.sensor] || {})});
+
+// ====================================================================
+// 5. PANTALLAS
+// ====================================================================
+let vista = '', metrica = 'suelo';
+
+function pintarCabecera() {
+  $('saludo').innerHTML = cfg.nombre ? `${avatarHTML(cfg.nombre, 40)} <span>Hola, ${esc(cfg.nombre)}</span>` : 'Huerto Inteligente';
+  if ($('aPortada')) $('aPortada').hidden = vista === 'hola';
+  const mias = casa.filter(p => p.cuida === cfg.nombre);
+  const sed = casa.filter(p => estado(p).k === 'agua').length;
+  document.body.classList.toggle('sin-sesion', vista === 'hola');
+  if (vista === 'hola') $('saludo').textContent = 'Huerto Inteligente';
+  $('resumen').textContent = vista === 'hola' ? 'Cada planta tiene algo que contarte' :
+    `${cfg.jardinNombre || 'Jardín ' + cfg.jardin} · ${mias.length} ${mias.length === 1 ? 'planta tuya' : 'plantas tuyas'} · ${casa.length} en total` +
+    (sed ? ` · ${sed} ${sed === 1 ? 'necesita' : 'necesitan'} agua` : '');
+  const n = {lista:'mias', casa:'casa', anadir:'anadir', tipos:'anadir', perfil:'ajustes', ajustes:'ajustes'}[vista] || (vista.startsWith('planta') || vista.startsWith('editar') ? 'mias' : '');
+  document.querySelectorAll('.nav a').forEach(a => { if (a.dataset.n === n) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+}
+
+function tarjeta(p) {
+  const e = estado(p), T = tipoDe(p), L = lecturas[p.sensor], v = L ? L.d.suelo : 0, nAl = alertasDe(p).length;
+  return `<a class="tarj" href="#planta-${esc(p.id)}">
+    <div class="cab"><span>${esc(T.nombre)}</span><span>${nAl ? '<span class="chip">Alerta</span>' : ''} ${L && L.demo ? 'simulada' : ''}</span></div>
+    <h3>${esc(p.planta)}</h3><div class="peq" style="display:flex;align-items:center;gap:6px;margin-top:4px">${p.cuida ? avatarHTML(p.cuida, 22) : ''}Cuida: ${esc(p.cuida || 'nadie')}</div>
+    <div class="estado k-${e.k}">${esc(e.corto)}</div>
+    <div class="barra"><div class="r" style="left:${T.suelo[0]}%;width:${T.suelo[1] - T.suelo[0]}%"></div><div class="v b-${e.k}" style="width:${L ? v : 0}%"></div></div>
+    <div class="peq">Agua en la tierra: ${L ? num(v) + ' %' : '—'}${L ? ' · ' + hace(L.t) : ''}</div></a>`;
+}
+
+function pintarLista(soloMias) {
+  const lista = soloMias ? casa.filter(p => p.cuida === cfg.nombre) : casa;
+  const titulo = soloMias ? 'Mis plantas' : 'Todas las plantas de la casa';
+  const vacio = soloMias
+    ? `<div class="vacio"><p>Todavía no cuidas ninguna planta.</p><a class="btn" href="#anadir">Añadir una planta</a></div>`
+    : `<div class="vacio"><p>Aún no hay plantas en la casa.</p><a class="btn" href="#anadir">Añadir la primera</a></div>`;
+  $('vista').innerHTML = `<h2 class="titulo">${titulo}</h2>` + (lista.length ? `<div class="rejilla">${lista.map(tarjeta).join('')}</div>` : vacio);
+}
+
+function anillo(v, rango, k) {
+  const color = {ok:'var(--ok)', agua:'var(--agua)', aviso:'var(--aviso)', off:'var(--off)'}[k];
+  return `<svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="12"/>
+    <circle cx="60" cy="60" r="50" fill="none" stroke="color-mix(in srgb,var(--ok) 30%,transparent)" stroke-width="12" pathLength="100" stroke-dasharray="${rango[1] - rango[0]} 100" stroke-dashoffset="${-rango[0]}"/>
+    <circle cx="60" cy="60" r="50" fill="none" stroke="${color}" stroke-width="6" stroke-linecap="round" pathLength="100" stroke-dasharray="${Math.max(.5, v)} 100"/></svg>`;
+}
+
+function indicador(nombre, valor, rango, ud, d = 0, deDia = false) {
+  let txt = 'bien', k = 'ok';
+  if (!Number.isFinite(valor)) { txt = 'sin datos'; k = 'off'; }
+  else if (deDia && !esDeDia()) { txt = 'de noche'; k = 'off'; }
+  else if (valor < rango[0]) { txt = 'bajo'; k = 'aviso'; }
+  else if (valor > rango[1]) { txt = 'alto'; k = 'aviso'; }
+  return `<div class="ind"><span>${nombre}</span><b>${num(valor, d)} ${ud}</b><small class="k-${k}">${txt}</small></div>`;
+}
+
+function urlGrafana(p) { return cfg.grafana ? cfg.grafana.replaceAll('{sensor}', encodeURIComponent(p.sensor)) : ''; }
+
+function pintarFicha(id) {
+  const p = casa.find(x => x.id === id);
+  if (!p) { $('vista').innerHTML = `<div class="vacio" style="margin-top:20px"><p>Esta planta ya no está en la casa.</p><a class="btn" href="#">Volver</a></div>`; return; }
+  const e = estado(p), T = tipoDe(p), L = lecturas[p.sensor], d = L ? L.d : {};
+  const al = alertasDe(p), g = urlGrafana(p);
+  const nueva = !$('ficha-' + id);
+  if (nueva) {
+    $('vista').innerHTML = `<div class="ficha" id="ficha-${esc(id)}"><a class="volver" href="#">← Volver</a><div id="fCab"></div>
+      <div class="graf"><div class="tabs">${[['suelo','Agua en la tierra'],['temp','Temperatura'],['lux','Luz']].map(([m, t]) =>
+        `<button data-m="${m}" aria-pressed="${metrica === m}">${t}</button>`).join('')}</div>
+        <div class="fig"><svg id="fig"></svg></div><p class="peq" style="margin:4px 0 0">Lecturas desde que abriste la app.</p></div>
+      <div class="grafana" id="fGraf"></div>
+      <div class="acciones"><a class="btn sec" href="#editar-${esc(id)}">Editar</a>${p.cuida !== cfg.nombre ? '<button class="btn sec" id="cuidar">Cuidarla yo</button>' : ''}<button class="btn peligro" id="quitar">Quitar de la casa</button></div>
+      <p class="error" id="eQuitar" role="status"></p></div>`;
+    new ResizeObserver(dibujar).observe($('fig'));
+    $('fGraf').innerHTML = !g ? `<p class="peq">Para ver el historial completo, pega el enlace de tu panel de Grafana en Ajustes.</p>`
+      : (cfg.incrustar ? `<iframe src="${esc(g)}" title="Gráficas de Grafana" loading="lazy"></iframe>` : '') +
+        `<a class="btn sec" href="${esc(g)}" target="_blank" rel="noopener">Ver todas las gráficas en Grafana</a>`;
+    // Quitar pide confirmación: el primer toque avisa y el segundo (en 5 s) borra
+    let armado = null;
+    $('quitar').addEventListener('click', () => {
+      if (!armado) {
+        $('quitar').textContent = 'Pulsa otra vez para quitarla';
+        $('eQuitar').textContent = `Se quitará «${p.planta}» de la casa para todos. El sensor no se ve afectado.`;
+        armado = setTimeout(() => { armado = null; if ($('quitar')) { $('quitar').textContent = 'Quitar de la casa'; $('eQuitar').textContent = ''; } }, 5000);
+        return;
+      }
+      clearTimeout(armado); casa = casa.filter(x => x.id !== id); publicarCasa(); location.hash = '';
+    });
+    if ($('cuidar')) $('cuidar').addEventListener('click', () => { p.cuida = cfg.nombre; publicarCasa(); $('vista').innerHTML = ''; pintar(); });
+  }
+  $('fCab').innerHTML = `<div class="cabecera"><div>
+      <div class="peq">${esc(T.nombre)} · cuida ${esc(p.cuida || 'nadie')} · sensor ${esc(p.sensor)}${L && L.demo ? ' (simulado)' : ''}</div>
+      <h2>${esc(p.planta)}</h2>
+      <p class="frase k-${e.k}">${esc(e.frase)}</p>
+      <div class="peq">${L ? 'Última lectura ' + hace(L.t) : 'Esperando la primera lectura…'}</div></div>
+      <div class="anillo">${anillo(d.suelo || 0, T.suelo, e.k)}<div><b>${num(d.suelo)}%</b><span class="peq">agua en la tierra<br>ideal ${T.suelo[0]}–${T.suelo[1]} %</span></div></div></div>
+    ${al.map(([n, a]) => `<div class="alerta"><b>Alerta de Grafana: ${esc(n)}</b><br><span class="peq">${esc(a.texto)} · desde ${esc(a.desde)}</span></div>`).join('')}
+    <div class="consejo"><b>Qué hacer:</b> ${esc(e.consejo)}</div>
+    <div class="indic">
+      ${indicador('Agua en la tierra', d.suelo, T.suelo, '%')}
+      ${indicador('Luz', d.lux, T.luz, 'lux', 0, true)}
+      ${indicador('Temperatura', d.temp, T.temp, '°C', 1)}
+      ${indicador('Humedad del aire', d.hum, [30, 70], '%')}
+    </div>`;
+  dibujar();
+}
+
+function dibujar() {
+  const s = $('fig'); if (!s || !vista.startsWith('planta-')) return;
+  const p = casa.find(x => x.id === vista.slice(7)); if (!p) return;
+  const L = lecturas[p.sensor], W = s.clientWidth, H = s.clientHeight;
+  const datos = (L ? L.hist : []).filter(x => Number.isFinite(x[metrica]));
+  if (datos.length < 2 || W < 50) { s.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="var(--soft)" font-size="14">Esperando más lecturas…</text>`; return; }
+  const T = tipoDe(p), rango = {suelo:T.suelo, temp:T.temp, lux:null}[metrica];
+  const pad = {l:44, r:10, t:10, b:24};
+  let lo = Math.min(...datos.map(x => x[metrica])), hi = Math.max(...datos.map(x => x[metrica]));
+  if (metrica === 'suelo') { lo = 0; hi = 100; } else { const m = (hi - lo) * .2 || 1; lo -= m; hi += m; if (metrica === 'lux') lo = Math.max(0, lo); }
+  const t0 = datos[0].t, t1 = datos[datos.length - 1].t;
+  const x = t => pad.l + (t - t0) / (t1 - t0 || 1) * (W - pad.l - pad.r);
+  const y = v => pad.t + (1 - (v - lo) / (hi - lo)) * (H - pad.t - pad.b);
+  const cl = v => Math.max(pad.t, Math.min(H - pad.b, v));
+  const banda = rango ? `<rect x="${pad.l}" y="${cl(y(rango[1]))}" width="${W - pad.l - pad.r}" height="${Math.max(0, cl(y(rango[0])) - cl(y(rango[1])))}" fill="color-mix(in srgb,var(--ok) 14%,transparent)"/>` : '';
+  const hora = t => new Date(t).toLocaleTimeString('es-ES', {hour:'2-digit', minute:'2-digit'});
+  const color = {suelo:'var(--agua)', temp:'var(--ok)', lux:'var(--aviso)'}[metrica];
+  s.innerHTML = banda + [lo, (lo + hi) / 2, hi].map(v => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--soft)">${num(v, metrica === 'temp' ? 1 : 0)}</text>`).join('') +
+    `<path d="${datos.map((d, i) => (i ? 'L' : 'M') + x(d.t).toFixed(1) + ' ' + y(d[metrica]).toFixed(1)).join('')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>
+     <text x="${pad.l}" y="${H - 6}" font-size="12" fill="var(--soft)">${hora(t0)}</text>
+     <text x="${W - pad.r}" y="${H - 6}" font-size="12" fill="var(--soft)" text-anchor="end">${hora(t1)}</text>`;
+}
+
+// Mismo formulario para añadir una planta nueva o editar una que ya existe
+function pintarAnadir(editar = null) {
+  const sensores = [...vistos].sort();
+  if (editar && editar.sensor && !sensores.includes(editar.sensor)) sensores.unshift(editar.sensor);
+  const tipoSel = editar ? editar.tipo : 'interior';
+  $('vista').innerHTML = `<form class="form" id="fAnadir" novalidate><h2 class="titulo">${editar ? 'Editar planta' : 'Añadir una planta'}</h2>
+    <label for="aNombre">¿Cómo se llama la planta?</label><input id="aNombre" type="text" placeholder="Mi albahaca" maxlength="40" value="${editar ? esc(editar.planta) : ''}">
+    <p class="error" id="eNombre"></p>
+    <label for="aTipo">¿Qué tipo de planta es?</label>
+    <select id="aTipo">${Object.entries(todosTipos()).map(([k, t]) => `<option value="${esc(k)}"${k === tipoSel ? ' selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select>
+    <p class="ayuda" id="aTipoInfo"></p><p class="ayuda"><a href="#tipos">¿No está tu tipo de planta? Crea uno nuevo</a></p>
+    <label for="aSensor">¿Qué sensor tiene clavado?</label>
+    <select id="aSensor">${sensores.length ? sensores.map(x => `<option${editar && x === editar.sensor ? ' selected' : ''}>${esc(x)}</option>`).join('') : '<option value="">Ningún sensor enviando datos ahora mismo</option>'}<option value="__otro">Escribir otro…</option></select>
+    <input id="aOtro" type="text" placeholder="Identificador del sensor (p. ej. uo295515)" style="margin-top:8px;display:none">
+    <p class="error" id="eSensor"></p>
+    <label for="aCuida">¿Quién la cuida?</label><input id="aCuida" type="text" autocomplete="off" spellcheck="false" value="${esc(editar ? editar.cuida : cfg.nombre)}" maxlength="30">
+    <div class="acciones"><button class="btn" type="submit">${editar ? 'Guardar cambios' : 'Añadir a la casa'}</button><a class="btn sec" href="${editar ? '#planta-' + esc(editar.id) : '#'}">Cancelar</a></div></form>`;
+  const info = () => { const t = todosTipos()[$('aTipo').value]; if (t) $('aTipoInfo').textContent = `Agua en la tierra ideal: ${t.suelo[0]}–${t.suelo[1]} % · Temperatura: ${t.temp[0]}–${t.temp[1]} °C`; };
+  info(); $('aTipo').addEventListener('change', info);
+  $('aSensor').addEventListener('change', () => { $('aOtro').style.display = $('aSensor').value === '__otro' ? 'block' : 'none'; });
+  ['aNombre', 'aOtro', 'aSensor'].forEach(i => $(i).addEventListener('input', () => { $('eNombre').textContent = ''; $('eSensor').textContent = ''; }));
+  $('fAnadir').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const planta = $('aNombre').value.trim();
+    const sensor = ($('aSensor').value === '__otro' ? $('aOtro').value : $('aSensor').value).trim();
+    if (!planta) { $('eNombre').textContent = 'Escribe un nombre para la planta.'; return; }
+    if (!sensor) { $('eSensor').textContent = 'Elige o escribe el sensor de la planta.'; return; }
+    const datos = {planta, tipo:$('aTipo').value, sensor, cuida:$('aCuida').value.trim() || cfg.nombre};
+    if (editar) { Object.assign(editar, datos); publicarCasa(); location.hash = 'planta-' + editar.id; }
+    else { const p = {id:nuevoId(), ...datos}; casa.push(p); publicarCasa(); location.hash = 'planta-' + p.id; }
+  });
+}
+
+// Pantalla «Tipos de planta»: ver el catálogo y crear tipos nuevos.
+// Los tipos nuevos se publican por MQTT (mensaje retenido) y llegan a todos los móviles.
+const filaTipo = (k, t, propio) => `<div class="tarj" style="cursor:default">
+    <div class="cab"><span>${propio ? 'Creado en la casa' : 'Con fuente'}</span>${propio ? `<button class="btn peligro" style="min-height:36px;padding:2px 12px" data-borrar="${esc(k)}">Borrar</button>` : ''}</div>
+    <h3>${esc(t.nombre)}</h3>
+    <div class="peq">Agua en la tierra: ${t.suelo[0]}–${t.suelo[1]} % · Luz de día: ${num(t.luz[0])}–${num(t.luz[1])} lux · Temperatura: ${t.temp[0]}–${t.temp[1]} °C</div>
+    ${t.fuente ? `<div class="peq" style="margin-top:6px">${esc(t.fuente)}</div>` : ''}</div>`;
+// Lista de tipos (se repinta sola cuando llega un tipo nuevo por MQTT, sin tocar el formulario)
+function pintarListaTipos() {
+  const caja = $('listaTipos'); if (!caja) return;
+  caja.innerHTML = Object.entries(TIPOS_BASE).map(([k, t]) => filaTipo(k, t, false)).join('') +
+    Object.entries(tiposPropios).map(([k, t]) => filaTipo(k, t, true)).join('');
+}
+function pintarTipos() {
+  $('vista').innerHTML = `<div class="form" style="max-width:none"><h2 class="titulo">Tipos de planta</h2>
+    <div class="rejilla" id="listaTipos"></div></div>
+    <form class="form" id="fTipo" novalidate><h2 class="titulo">Crear un tipo nuevo</h2>
+    <label for="tNombre">Nombre del tipo</label><input id="tNombre" type="text" placeholder="Orquídea" maxlength="40">
+    <label for="tS1">Agua en la tierra: mínimo y máximo (%)</label>
+    <div style="display:flex;gap:10px"><input id="tS1" type="text" inputmode="numeric" placeholder="30"><input id="tS2" type="text" inputmode="numeric" placeholder="70"></div>
+    <p class="ayuda">Consejo: riega la planta, deja que se seque y mira qué porcentaje marca el sensor cuando los primeros 2,5 cm de tierra están secos. Ese es el mínimo.</p>
+    <label for="tL1">Luz de día: mínimo y máximo (lux)</label>
+    <div style="display:flex;gap:10px"><input id="tL1" type="text" inputmode="numeric" placeholder="540"><input id="tL2" type="text" inputmode="numeric" placeholder="10800"></div>
+    <p class="ayuda">Referencias: poca luz 540–2.700 lux; luz media 2.700–10.800 lux; mucha luz, más de 10.800 lux.</p>
+    <label for="tT1">Temperatura: mínimo y máximo (°C)</label>
+    <div style="display:flex;gap:10px"><input id="tT1" type="text" inputmode="decimal" placeholder="15"><input id="tT2" type="text" inputmode="decimal" placeholder="25"></div>
+    <label for="tFuente">Fuente de los datos (opcional)</label><input id="tFuente" type="text" placeholder="Guía de cultivo de…" maxlength="200">
+    <p class="error" id="eTipo"></p>
+    <div class="acciones"><button class="btn" type="submit">Crear tipo</button><a class="btn sec" href="#anadir">Volver a añadir planta</a></div></form>`;
+  document.querySelectorAll('#fTipo input').forEach(i => i.addEventListener('input', () => { $('eTipo').textContent = ''; }));
+  pintarListaTipos();
+  $('fTipo').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const nombre = $('tNombre').value.trim();
+    const n = id => Number(String($(id).value).replace(',', '.'));
+    const [s1, s2, l1, l2, t1, t2] = ['tS1', 'tS2', 'tL1', 'tL2', 'tT1', 'tT2'].map(n);
+    const err = m => { $('eTipo').textContent = m; };
+    if (!nombre) return err('Escribe un nombre para el tipo.');
+    if (Object.values(todosTipos()).some(t => t.nombre.toLowerCase() === nombre.toLowerCase())) return err('Ya existe un tipo con ese nombre.');
+    if ([s1, s2, l1, l2, t1, t2].some(v => !Number.isFinite(v)) || ['tS1', 'tS2', 'tL1', 'tL2', 'tT1', 'tT2'].some(i => !$(i).value.trim())) return err('Rellena todos los mínimos y máximos con números.');
+    if (s1 < 0 || s2 > 100 || s1 >= s2) return err('El agua en la tierra va de 0 a 100 %, y el mínimo tiene que ser menor que el máximo.');
+    if (l1 < 0 || l2 > 65535 || l1 >= l2) return err('La luz va de 0 a 65.535 lux, y el mínimo tiene que ser menor que el máximo.');
+    if (t1 < -10 || t2 > 50 || t1 >= t2) return err('La temperatura tiene que estar entre -10 y 50 °C, y el mínimo tiene que ser menor que el máximo.');
+    tiposPropios['t' + Date.now().toString(36)] = {nombre, suelo:[s1, s2], luz:[l1, l2], temp:[t1, t2], fuente:$('tFuente').value.trim()};
+    publicarTipos(); location.hash = 'anadir';
+  });
+}
+
+// Perfil: tu nombre y tu icono en este jardín (se pueden cambiar cuando quieras)
+function pintarPerfil() {
+  const lista = [...new Set([cfg.nombre, ...casa.map(p => p.cuida), ...Object.keys(personas)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  const actual = avatarDe(cfg.nombre);
+  iconoElegido = actual.d;
+  catIcono = Object.keys(CATEGORIAS).find(k => CATEGORIAS[k].iconos.includes(actual.d)) || 'plantas';
+  $('vista').innerHTML = `<div class="form" style="max-width:640px">
+    <form id="fNombre" novalidate><h2 class="titulo">Tu nombre</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="pNombre" type="text" autocomplete="off" spellcheck="false" maxlength="30" value="${esc(cfg.nombre)}" aria-label="Tu nombre" style="flex:1 1 200px"><button class="btn" type="submit">Guardar nombre</button></div>
+    <p class="ayuda">Al cambiarlo, tus plantas y tu icono pasan al nombre nuevo para todos los del jardín.</p>
+    <p class="error" id="eNombre2" role="status"></p></form>
+    <h2 class="titulo">Tu icono</h2>
+    <p class="ayuda">Toca el que más te guste. Lo verán todos los del jardín junto a tus plantas.</p>
+    ${selectorIconos()}<p class="ayuda" id="iconoEstado" role="status"></p>
+    <h2 class="titulo">Tu perfil en otro móvil</h2>
+    <p class="ayuda">Tu nombre, tu icono y tus plantas no se guardan en este móvil, sino en el jardín. Para usarlos desde otro móvil u ordenador: abre la app, pulsa «Ya tengo un jardín», escribe este código y elige tu nombre.</p>
+    <div class="codigo" style="text-align:center">${esc(cfg.jardin)}</div>
+    <div class="acciones" data-zona-cod style="justify-content:center"><button type="button" class="btn" data-cod="compartir">Compartir el código</button><button type="button" class="btn sec" data-cod="copiar">Copiar el código</button></div>
+    <p class="ayuda" data-estado-cod role="status" style="text-align:center"></p>
+    <h2 class="titulo">Personas del jardín</h2>
+    <div class="gente" style="justify-content:flex-start">${lista.map(n => `<span class="btn sec" style="cursor:default" data-gente="${esc(n)}">${avatarHTML(n, 26)} ${esc(n)}${n === cfg.nombre ? ' (tú)' : ''}</span>`).join('')}</div></div>`;
+  $('pNombre').addEventListener('input', () => { $('eNombre2').textContent = ''; $('eNombre2').style.color = ''; });
+  $('fNombre').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const r = cambiarNombre($('pNombre').value.trim());
+    $('eNombre2').textContent = r;
+    if (r === 'Nombre guardado.') { $('vista').innerHTML = ''; pintarPerfil(); pintarCabecera(); $('eNombre2').textContent = r; $('eNombre2').style.color = 'var(--ok)'; }
+  });
+}
+
+// Cambia tu nombre en el jardín: tus plantas y tu icono pasan al nombre nuevo, para todos
+function cambiarNombre(nuevo) {
+  const viejo = cfg.nombre;
+  if (!nuevo) return 'Escribe un nombre.';
+  if (nuevo === viejo) return 'Ese ya es tu nombre.';
+  const ocupados = new Set([...casa.map(p => p.cuida), ...Object.keys(personas)].filter(n => n && n !== viejo));
+  if (ocupados.has(nuevo)) return `Ya hay alguien llamado ${nuevo} en este jardín. Elige otro nombre.`;
+  const icono = personas[viejo] || avatarDe(viejo);    // el icono no cambia al cambiar de nombre
+  casa.forEach(p => { if (p.cuida === viejo) p.cuida = nuevo; });
+  delete personas[viejo]; personas[nuevo] = icono;
+  cfg.nombre = nuevo;
+  cfg.jardines = cfg.jardines.filter(j => !(j.cod === cfg.jardin && j.persona === viejo));
+  guardar('huerto.cfg', cfg);
+  publicarCasa(); publicarPersonas();
+  return 'Nombre guardado.';
+}
+function cambiarPersona(n) { cfg.nombre = n; guardar('huerto.cfg', cfg); location.hash = ''; pintar(); }
+
+function pintarAjustes() {
+  $('vista').innerHTML = `<form class="form" id="fAj"><h2 class="titulo">Ajustes</h2>
+    <p class="ayuda">Tu nombre y tu icono se cambian en <a href="#perfil">tu perfil</a> (tocando «Hola, …» arriba).</p>
+    <label for="jGrafana">Enlace del panel de Grafana</label><input id="jGrafana" type="url" value="${esc(cfg.grafana)}" placeholder="https://…grafana.net/public-dashboards/…">
+    <p class="ayuda">En Grafana: Share → Share externally → copia el enlace. Se guarda en el jardín: todas las personas del jardín lo recibirán en su app. Si el panel tiene la variable sensor, puedes escribir {sensor} en el enlace y la app pondrá el de cada planta.</p>
+    <label class="chk"><input id="jIncrustar" type="checkbox" ${cfg.incrustar ? 'checked' : ''}> Mostrar las gráficas dentro de la app (solo funciona con un Grafana propio, no con Grafana Cloud)</label>
+    <label class="chk"><input id="jDemo" type="checkbox" ${cfg.demo ? 'checked' : ''}> Activar dos sensores simulados (simulado-1 y simulado-2)</label>
+    <p class="ayuda">Son sensores inventados por la app para enseñar una casa con varias plantas. No se envían al bróker y solo existen en este móvil.</p>
+    <p class="ayuda"><a href="#tipos">Ver y crear tipos de planta</a></p>
+    <details><summary style="cursor:pointer;font-weight:800;margin-top:16px;min-height:44px">Conexión MQTT</summary>
+      <label for="jBroker">Bróker (WebSocket seguro)</label><input id="jBroker" type="url" value="${esc(cfg.broker)}">
+      <label for="jDatos">Tema de los datos de los sensores</label><input id="jDatos" type="text" value="${esc(cfg.temaDatos)}">
+      <label for="jAlertas">Tema de las alertas de Grafana</label><input id="jAlertas" type="text" value="${esc(cfg.temaAlertas)}">
+    </details>
+    <div class="acciones"><button class="btn" type="submit">Guardar</button></div><p class="ayuda" id="jEstado"></p>
+    <h2 class="titulo">Tu jardín</h2>
+    <p class="ayuda">Estás en <b>${esc(cfg.jardinNombre || 'Jardín ' + cfg.jardin)}</b>. Para que tu familia entre en el mismo jardín, compárteles este código:</p>
+    <div class="codigo" style="text-align:center">${esc(cfg.jardin)}</div>
+    <div class="acciones" data-zona-cod style="justify-content:center"><button type="button" class="btn" data-cod="compartir">Compartir el código</button><button type="button" class="btn sec" data-cod="copiar">Copiar el código</button></div>
+    <p class="ayuda" data-estado-cod role="status" style="text-align:center"></p>
+    <p class="ayuda"><b>Salir del jardín:</b> lo quita de «Mis jardines» en este dispositivo. El jardín sigue existiendo y puedes volver a entrar con el código. Para cambiar de jardín sin salir, usa el botón «Portada».</p>
+    <p class="ayuda"><b>Borrar el jardín:</b> borra sus plantas, tipos e iconos del bróker, para todas las personas. No se puede deshacer. Los datos de los sensores y de InfluxDB no se tocan.</p>
+    <div class="acciones"><button class="btn sec" type="button" data-reset="local">Salir del jardín</button><button class="btn peligro" type="button" data-reset="todo">Borrar el jardín</button></div>
+    <p class="error" id="eReset" role="status"></p>
+    <h2 class="titulo">Instalar en el móvil</h2>
+    <p class="ayuda">Android (Chrome): menú ⋮ → Instalar aplicación. iPhone (Safari): Compartir → Añadir a pantalla de inicio.</p></form>`;
+  $('fAj').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const antes = JSON.stringify([cfg.broker, cfg.temaDatos, cfg.temaAlertas]);
+    const grafanaAntes = cfg.grafana;
+    cfg = {...cfg, grafana:$('jGrafana').value.trim(), incrustar:$('jIncrustar').checked, demo:$('jDemo').checked,
+      broker:$('jBroker').value.trim(), temaDatos:$('jDatos').value.trim(), temaAlertas:$('jAlertas').value.trim()};
+    guardar('huerto.cfg', cfg);
+    // El enlace de Grafana se guarda en el jardín (mensaje retenido de info) para que les llegue a todos
+    if (cfg.grafana !== grafanaAntes) publicarInfo();
+    if (JSON.stringify([cfg.broker, cfg.temaDatos, cfg.temaAlertas]) !== antes) conectar();
+    $('jEstado').textContent = 'Guardado.'; pintarCabecera();
+  });
+}
+
+// ====================================================================
+// ENTRADA: «¿Ya tienes un jardín?» o «Crear un jardín nuevo»
+// ====================================================================
+const ESCENA = `<svg class="escena" viewBox="0 0 400 230" role="img" aria-label="Ilustración de un jardín con flores, un sol sonriente y una abeja">
+  <defs>
+    <g id="flor"><circle cy="-9" r="7"/><circle cx="8.5" cy="-3" r="7"/><circle cx="5.3" cy="7.3" r="7"/><circle cx="-5.3" cy="7.3" r="7"/><circle cx="-8.5" cy="-3" r="7"/><circle r="5.5" fill="#ffd54a"/></g>
+    <g id="tallo"><path d="M0 0C3 22-2 42 0 74" stroke="#3f8f4a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M0 38c9-8 18-7 23-3-8 7-16 8-23 3z" fill="#5fae55"/><path d="M0 52c-9-7-17-6-21-2 7 6 15 7 21 2z" fill="#4e9d48"/></g>
+  </defs>
+  <g fill="#fff" opacity=".9"><ellipse cx="80" cy="46" rx="30" ry="11"/><ellipse cx="104" cy="40" rx="20" ry="11"/><ellipse cx="220" cy="30" rx="24" ry="8"/></g>
+  <g transform="translate(330 56)"><g stroke="#ffc928" stroke-width="4" stroke-linecap="round"><path d="M0-40v-10M0 40v10M-40 0h-10M40 0h10M-28-28l-7-7M28 28l7 7M-28 28l-7 7M28-28l7-7"/></g>
+    <circle r="28" fill="#ffd54a"/><circle cx="-9" cy="-4" r="3" fill="#8a5a00"/><circle cx="9" cy="-4" r="3" fill="#8a5a00"/>
+    <path d="M-10 7q10 9 20 0" stroke="#8a5a00" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="-16" cy="6" r="4" fill="#ffab73" opacity=".7"/><circle cx="16" cy="6" r="4" fill="#ffab73" opacity=".7"/></g>
+  <path d="M0 160C70 128 150 138 220 156s130 6 180-14V230H0z" fill="#a8d987"/>
+  <g transform="translate(70 128)"><g class="mece"><use href="#tallo"/><use href="#flor" fill="#f27aa0"/></g></g>
+  <g transform="translate(150 140) scale(.85)"><g class="mece b"><use href="#tallo"/><use href="#flor" fill="#9b8cf2"/></g></g>
+  <g transform="translate(300 132) scale(.9)"><g class="mece c"><use href="#tallo"/><use href="#flor" fill="#ff9b54"/></g></g>
+  <path d="M0 188C90 166 170 176 250 190s110 0 150-8V230H0z" fill="#6dbb5a"/>
+  <g transform="translate(36 172) scale(.75)"><g class="mece c"><use href="#tallo"/><use href="#flor" fill="#ffffff"/></g></g>
+  <g transform="translate(212 170) scale(1.05)"><g class="mece"><use href="#tallo"/><use href="#flor" fill="#e5484d"/></g></g>
+  <g transform="translate(360 176) scale(.8)"><g class="mece b"><use href="#tallo"/><use href="#flor" fill="#f7d14a"/></g></g>
+  <g transform="translate(262 200)"><path d="M-14 0h28l-4 22h-20z" fill="#d9774b"/><rect x="-17" y="-5" width="34" height="7" rx="2" fill="#e8895c"/><path d="M0-5v-16" stroke="#3f8f4a" stroke-width="3" stroke-linecap="round"/><path d="M0-14c0-8 7-12 13-11-1 8-7 11-13 11z" fill="#5fae55"/></g>
+  <g class="abeja"><g transform="translate(110 92)"><path d="M-40 10q20-22 40-4" stroke="#7a6a3a" stroke-dasharray="2 5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="-2" cy="-9" rx="6" ry="8" fill="#fff" opacity=".85"/><ellipse cx="6" cy="-9" rx="6" ry="8" fill="#fff" opacity=".85"/>
+    <ellipse rx="11" ry="8" fill="#ffd54a"/><path d="M-3-7v14M4-7v14" stroke="#3a2c10" stroke-width="3"/><circle cx="9" cy="-2" r="1.6" fill="#3a2c10"/></g></g>
+</svg>`;
+
+let paso = 'inicio', encontrado = null, iconoElegido = 'hoja';
+let enPortada = !location.hash.slice(1);   // la app siempre empieza en la portada
+// Logotipo y estado de la conexión, arriba de las pantallas de entrada
+const MARCA = () => `<div class="marca"><span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9 18h14l-2 11H11z" fill="#d9774b"/><rect x="7" y="15" width="18" height="4" rx="1.5" fill="#e8895c"/><path d="M16 15V9" stroke="#3f8f4a" stroke-width="2.4" stroke-linecap="round"/><path d="M16 10c0-4 3-7 8-7 0 5-3 7-8 7z" fill="#5fae55"/><path d="M16 12c0-3-3-5-7-5 0 4 3 5 7 5z" fill="#7dc46a"/></svg>Huerto Inteligente</span>
+  <span class="estado-con" id="pill2" data-s="${$('pill').dataset.s}"><i></i>${esc($('pillTxt').textContent)}</span></div>`;
+const limpiarCodigo = c => String(c || '').trim().toLowerCase().replace(/\s+/g, '-');
+const codigoValido = c => /^[a-z0-9_-]{3,40}$/.test(c);
+function codigoNuevo(nombre) {
+  let base = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'jardin';
+  if (base.length > 22) { base = base.slice(0, 22); if (base.includes('-')) base = base.slice(0, base.lastIndexOf('-')); }   // sin cortar palabras
+  return `${base}-${Math.floor(1000 + Math.random() * 9000)}`;
+}
+// Selector de iconos: 8 dibujos para elegir (los demás siguen funcionando si alguien ya los tenía)
+const ICONOS_ELEGIBLES = ['hoja', 'flor', 'girasol', 'cactus', 'abeja', 'mariquita', 'fresa', 'sol'];
+let catIcono = 'plantas';
+const selectorIconos = () => `<div id="selIconos">${htmlSelector()}</div>`;
+function htmlSelector() {
+  return `<div class="avatares" style="justify-items:center">${ICONOS_ELEGIBLES.map(id =>
+      `<button type="button" data-icono="${id}" aria-pressed="${id === iconoElegido}" aria-label="Icono ${id}">${avatarHTML('', 58, id)}</button>`).join('')}</div>`;
+}
+const repintarSelector = () => { const c = $('selIconos'); if (c) c.innerHTML = htmlSelector(); };
+
+// Busca un jardín en el bróker: si tiene info, casa o iconos retenidos, existe
+function buscarJardin(cod) {
+  return new Promise(res => {
+    const T = temasDe(cod), out = {encontrado:false, nombre:'', casa:[], personas:{}, conectado:false};
+    let c;
+    try { c = mqtt.connect(cfg.broker, {clientId:'app-busca-' + Math.random().toString(16).slice(2, 10), reconnectPeriod:0, connectTimeout:8000}); }
+    catch (e) { return res(out); }
+    const fin = () => { try { c.end(true); } catch (e) {} res(out); };
+    let reloj = setTimeout(fin, 8000);
+    c.on('connect', () => { out.conectado = true; c.subscribe([T.info, T.casa, T.personas], {qos:1}); clearTimeout(reloj); reloj = setTimeout(fin, 4000); });
+    c.on('error', () => { clearTimeout(reloj); fin(); });
+    c.on('message', (tema, buf) => {
+      if (!buf.length) return;
+      let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+      if (tema === T.info && d && d.nombre) { out.encontrado = true; out.nombre = String(d.nombre).slice(0, 40); }
+      if (tema === T.casa && Array.isArray(d)) { out.encontrado = true; out.casa = d; }
+      if (tema === T.personas && d && typeof d === 'object' && !Array.isArray(d)) { out.encontrado = true; out.personas = d; }
+    });
+  });
+}
+
+let recibidosRet = new Set();   // temas del jardín que ya ha mandado el bróker en esta conexión
+let pendiente = null;   // lo que hay que publicar al conectar (jardín nuevo o icono de una persona nueva)
+function entrar(cod, nombreJardin, nombre, icono, nuevo) {
+  cfg.jardin = cod; cfg.jardinNombre = nombreJardin; cfg.nombre = nombre; aplicarJardin();
+  casa = []; tiposPropios = {}; personas = {};
+  guardar('huerto.cfg', cfg); guardar('huerto.casa', casa); guardar('huerto.tipos', tiposPropios); guardar('huerto.personas', personas);
+  pendiente = {nuevo, nombre, icono, nombreJardin};
+  recordarJardin();
+  conectar();
+  enPortada = false;
+  location.hash = nuevo ? 'codigo' : ''; pintar();
+}
+
+function pintarBienvenida() {
+  const v = $('vista');
+  if (paso === 'inicio') {
+    // Portada: el saludo y los botones van en el cielo de la ilustración, encima de las flores
+    v.innerHTML = `<div class="entrada"><div class="portada">${MARCA()}<h2 style="margin-top:22px">Hello, gardener!</h2>
+      <p class="lema">Tus plantas te cuentan si tienen sed, frío o ganas de sol.</p>
+      <div class="botones">${cfg.jardines.length
+        ? cfg.jardines.map(j => `<button class="btn ${j.cod === cfg.jardin ? '' : 'sec'}" data-ir-jardin="${esc(j.cod)}">${avatarHTML(j.persona, 30, j.icono)} ${esc(j.nombre || j.cod)}<span style="font-weight:400;opacity:.75">&nbsp;· ${esc(j.persona)}</span></button>`).join('')
+          + `<button class="btn sec" data-paso="entrar">Unirme a otro jardín</button><button class="btn sec" data-paso="crear">Crear un jardín nuevo</button>`
+        : `<button class="btn" data-paso="entrar">Ya tengo un jardín</button><button class="btn sec" data-paso="crear">Crear un jardín nuevo</button>`}</div>
+      ${ESCENA}</div></div>`;
+  } else if (paso === 'entrar') {
+    v.innerHTML = `<div class="entrada">${MARCA()}${ESCENA}<form id="fEntrar" novalidate><h2>Entrar en un jardín</h2>
+      <label for="eCodigo">Código del jardín</label><input id="eCodigo" type="text" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="jardin-de-casa-1234" maxlength="40">
+      <p class="ayuda">Te lo da quien creó el jardín: lo tiene en su app, en Ajustes.</p><p class="error" id="eErr" role="status"></p>
+      <div class="acciones"><button class="btn" type="submit">Buscar jardín</button><button class="btn sec" type="button" data-paso="inicio">Volver</button></div></form></div>`;
+    $('eCodigo').focus();
+    $('eCodigo').addEventListener('input', () => { $('eErr').textContent = ''; });
+    $('fEntrar').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const cod = limpiarCodigo($('eCodigo').value);
+      if (!codigoValido(cod)) { $('eErr').textContent = 'El código tiene que tener entre 3 y 40 letras, números o guiones, sin espacios ni tildes.'; return; }
+      $('eErr').textContent = 'Buscando el jardín…';
+      const r = await buscarJardin(cod);
+      if (!r.conectado) { $('eErr').textContent = 'No hay conexión con el bróker. Revisa tu conexión a internet.'; return; }
+      if (!r.encontrado) { $('eErr').textContent = `No encuentro ningún jardín con el código «${cod}». Revisa que esté bien escrito y pide a quien lo creó que abra la app un momento; después vuelve a intentarlo.`; return; }
+      encontrado = {cod, ...r}; paso = 'quien'; pintarBienvenida();
+    });
+  } else if (paso === 'quien') {
+    const gente = [...new Set([...encontrado.casa.map(p => p && p.cuida), ...Object.keys(encontrado.personas)].filter(Boolean).map(n => String(n).slice(0, 30)))].sort((a, b) => a.localeCompare(b, 'es'));
+    personas = {}; for (const [n, v] of Object.entries(encontrado.personas)) { const a = normAvatar(v); if (a) personas[String(n).slice(0, 30)] = a; }
+    const nombreJ = encontrado.nombre || 'Jardín ' + encontrado.cod;
+    v.innerHTML = `<div class="entrada">${MARCA()}${ESCENA}<h2>${esc(nombreJ)}</h2>
+      ${gente.length ? `<p class="lema">¿Quién eres?</p><div class="gente">${gente.map(n => `<button class="btn sec" data-soy="${esc(n)}">${avatarHTML(n, 28)} ${esc(n)}</button>`).join('')}</div>` : ''}
+      <form id="fNuevo" novalidate><label for="nNombre">${gente.length ? '¿Eres nuevo en este jardín?' : '¿Cómo te llamas?'}</label>
+      <input id="nNombre" type="text" autocomplete="off" spellcheck="false" placeholder="Tu nombre" maxlength="30">
+      <label>Elige tu icono</label>${selectorIconos()}<p class="error" id="nErr" role="status"></p>
+      <div class="acciones"><button class="btn" type="submit">Entrar</button><button class="btn sec" type="button" data-paso="entrar">Volver</button></div></form></div>`;
+    $('nNombre').addEventListener('input', () => { $('nErr').textContent = ''; });
+    $('fNuevo').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const n = $('nNombre').value.trim();
+      if (!n) { $('nErr').textContent = 'Escribe tu nombre para entrar.'; return; }
+      if (gente.includes(n)) { $('nErr').textContent = `Ya hay alguien llamado ${n} en este jardín: pulsa su nombre arriba.`; return; }
+      entrar(encontrado.cod, encontrado.nombre, n, iconoElegido, false);
+    });
+  } else if (paso === 'crear') {
+    v.innerHTML = `<div class="entrada">${MARCA()}${ESCENA}<form id="fCrear" novalidate><h2>Crear un jardín nuevo</h2>
+      <label for="cJardin">Nombre del jardín</label><input id="cJardin" type="text" autocomplete="off" spellcheck="false" placeholder="El jardín de casa" maxlength="40">
+      <label for="cNombre">Tu nombre</label><input id="cNombre" type="text" autocomplete="off" spellcheck="false" placeholder="Tu nombre" maxlength="30">
+      <label>Elige tu icono</label>${selectorIconos()}<p class="error" id="cErr" role="status"></p>
+      <div class="acciones"><button class="btn" type="submit">Crear jardín</button><button class="btn sec" type="button" data-paso="inicio">Volver</button></div></form></div>`;
+    $('cJardin').focus();
+    ['cJardin', 'cNombre'].forEach(i => $(i).addEventListener('input', () => { $('cErr').textContent = ''; }));
+    $('fCrear').addEventListener('submit', ev => {
+      ev.preventDefault();
+      const j = $('cJardin').value.trim(), n = $('cNombre').value.trim();
+      if (!j) { $('cErr').textContent = 'Ponle un nombre al jardín.'; return; }
+      if (!n) { $('cErr').textContent = 'Escribe tu nombre.'; return; }
+      entrar(codigoNuevo(j), j, n, iconoElegido, true);
+    });
+  }
+}
+
+// Pantalla que se ve justo después de crear un jardín: su código para compartir
+function pintarCodigo() {
+  $('vista').innerHTML = `<div class="entrada">${ESCENA}<h2>¡Tu jardín está listo!</h2>
+    <p class="lema">Comparte este código con tu familia para que entren en ${esc(cfg.jardinNombre || 'el jardín')}:</p>
+    <div class="codigo">${esc(cfg.jardin)}</div>
+    <div class="acciones" data-zona-cod style="justify-content:center"><button type="button" class="btn" data-cod="compartir">Compartir el código</button><button type="button" class="btn sec" data-cod="copiar">Copiar el código</button></div>
+    <p class="ayuda" data-estado-cod role="status" style="text-align:center"></p>
+    <div class="botones" style="margin-top:10px"><a class="btn" href="#anadir">Añadir mi primera planta</a><a class="btn sec" href="#">Ir a mis plantas</a></div></div>`;
+}
+
+// Compartir el código: en el móvil abre el menú de compartir (WhatsApp, correo…);
+// si no se puede, lo copia para pegarlo donde quieras
+async function compartirCodigo(boton) {
+  const zona = boton.closest('[data-zona-cod]'), estado = zona && zona.nextElementSibling;
+  const avisar = t => { if (estado) estado.textContent = t; };
+  // El enlace lleva el código: al abrirlo, la app busca el jardín sola (#unirse=codigo)
+  const enlace = location.href.split('#')[0] + '#unirse=' + encodeURIComponent(cfg.jardin);
+  const texto = location.protocol === 'https:'
+    ? `Únete a mi jardín «${cfg.jardinNombre || cfg.jardin}» en Huerto Inteligente. Pulsa este enlace para entrar: ${enlace}\n(Si no funciona, abre la app, pulsa «Unirme a otro jardín» y escribe el código: ${cfg.jardin})`
+    : `Únete a mi jardín «${cfg.jardinNombre || cfg.jardin}» en Huerto Inteligente. Abre la app, pulsa «Unirme a otro jardín» y escribe este código: ${cfg.jardin}`;
+  if (boton.dataset.cod === 'compartir' && navigator.share) {
+    try { await navigator.share({title:'Huerto Inteligente', text:texto}); avisar('¡Compartido!'); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(boton.dataset.cod === 'copiar' ? cfg.jardin : texto); avisar(boton.dataset.cod === 'copiar' ? 'Código copiado.' : 'Mensaje copiado: pégalo en WhatsApp o donde quieras.'); }
+  catch (e) { avisar('No se ha podido copiar: apúntalo o haz una captura.'); }
+}
+
+// ====================================================================
+// 6. NAVEGACIÓN
+// ====================================================================
+function pintar() {
+  const h = location.hash.slice(1);
+  const nueva = (!cfg.nombre || !cfg.jardin || enPortada) ? 'hola' : h === 'codigo' ? 'codigo' : h === 'casa' ? 'casa' : h === 'anadir' ? 'anadir' : h === 'tipos' ? 'tipos' : h === 'perfil' ? 'perfil' : h === 'ajustes' ? 'ajustes' : h.startsWith('planta-') || h.startsWith('editar-') ? h : 'lista';
+  const cambia = nueva !== vista;
+  if (cambia) { vista = nueva; $('vista').innerHTML = ''; window.scrollTo(0, 0); }
+  pintarCabecera();
+  if (vista === 'hola') { if (cambia) { paso = 'inicio'; catIcono = 'plantas'; iconoElegido = 'hoja'; pintarBienvenida(); } }
+  else if (vista === 'codigo') { if (cambia) pintarCodigo(); }
+  else if (vista === 'anadir') { if (cambia) pintarAnadir(); }
+  else if (vista.startsWith('editar-')) { if (cambia) { const p = casa.find(x => x.id === vista.slice(7)); if (p) pintarAnadir(p); else location.hash = ''; } }
+  else if (vista === 'perfil') { if (cambia) pintarPerfil(); }
+  else if (vista === 'tipos') { if (cambia) pintarTipos(); }
+  else if (vista === 'ajustes') { if (cambia) pintarAjustes(); }
+  else if (vista === 'casa') pintarLista(false);
+  else if (vista === 'lista') pintarLista(true);
+  else pintarFicha(vista.slice(7));
+}
+// Las pantallas con formularios no se repintan solas, para no borrar lo que se está escribiendo
+const refrescar = () => { if (!['anadir', 'tipos', 'perfil', 'ajustes', 'hola', 'codigo'].includes(vista) && !vista.startsWith('editar-')) pintar(); else pintarCabecera(); };
+// Invitación: un enlace con #unirse=codigo lleva directo al jardín
+function revisarInvitacion() {
+  const h = location.hash;
+  if (!h.startsWith('#unirse=')) return false;
+  let cod = ''; try { cod = limpiarCodigo(decodeURIComponent(h.slice(8))); } catch (e) {}
+  history.replaceState(null, '', location.href.split('#')[0]);
+  if (!codigoValido(cod)) { enPortada = true; vista = ''; pintar(); return true; }
+  const j = cfg.jardines.find(x => x.cod === cod);
+  if (j) {   // ya estás en ese jardín: entras directamente
+    if (j.cod === cfg.jardin && cfg.nombre) { enPortada = false; vista = ''; pintar(); }
+    else entrar(j.cod, j.nombre, j.persona, null, false);
+    return true;
+  }
+  // Jardín nuevo para ti: se abre «Entrar en un jardín» con el código puesto y se busca solo
+  enPortada = true; vista = ''; pintar();
+  paso = 'entrar'; pintarBienvenida();
+  $('eCodigo').value = cod;
+  $('fEntrar').requestSubmit();
+  return true;
+}
+addEventListener('hashchange', () => { if (!revisarInvitacion()) pintar(); });
+document.addEventListener('click', e => {
+  if (e.target.closest('#aPortada')) { enPortada = true; paso = 'inicio'; vista = ''; pintar(); return; }
+  const ir = e.target.closest('[data-ir-jardin]');
+  if (ir) {
+    const j = cfg.jardines.find(x => x.cod === ir.dataset.irJardin);
+    if (!j) return;
+    if (j.cod === cfg.jardin && cfg.nombre) { enPortada = false; location.hash = ''; pintar(); }
+    else entrar(j.cod, j.nombre, j.persona, null, false);   // cambia de jardín sin volver a escribir nada
+    return;
+  }
+  const pa = e.target.closest('[data-paso]');
+  if (pa) { paso = pa.dataset.paso; pintarBienvenida(); return; }
+  const co = e.target.closest('[data-cod]');
+  if (co) { compartirCodigo(co); return; }
+  const ca = e.target.closest('[data-cat]');
+  if (ca) { catIcono = ca.dataset.cat; repintarSelector(); return; }
+  const ic = e.target.closest('[data-icono]');
+  if (ic) {
+    iconoElegido = ic.dataset.icono;
+    document.querySelectorAll('[data-icono]').forEach(b => b.setAttribute('aria-pressed', b === ic));
+    // En el perfil, el icono se guarda y se comparte al momento
+    if (vista === 'perfil') {
+      personas[cfg.nombre] = iconoElegido; publicarPersonas();
+      if ($('iconoEstado')) $('iconoEstado').textContent = 'Icono guardado.';
+      document.querySelectorAll('[data-gente]').forEach(b => { const n = b.dataset.gente; b.innerHTML = `${avatarHTML(n, 26)} ${esc(n)}${n === cfg.nombre ? ' (tú)' : ''}`; });
+    }
+    return;
+  }
+  const so = e.target.closest('[data-soy]');
+  if (so) { const n = so.dataset.soy; entrar(encontrado.cod, encontrado.nombre, n, personas[n] || null, false); return; }
+  const rs = e.target.closest('[data-reset]');
+  if (rs) { empezarDeCero(rs); return; }
+  const pe = e.target.closest('[data-persona]');
+  if (pe) { cambiarPersona(pe.dataset.persona); return; }
+  const br = e.target.closest('[data-borrar]');
+  if (br) {
+    const k = br.dataset.borrar, usadas = casa.filter(p => p.tipo === k).length;
+    delete tiposPropios[k]; publicarTipos(); pintarListaTipos();
+    if (usadas && $('eTipo')) $('eTipo').textContent = `Tipo borrado. ${usadas} ${usadas === 1 ? 'planta pasa' : 'plantas pasan'} a «Planta de interior».`;
+  }
+  const m = e.target.closest('[data-m]');
+  if (m) { metrica = m.dataset.m; document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b === m)); dibujar(); }
+});
+
+// ====================================================================
+// 7. MQTT: datos de los sensores, lista de la casa y alertas de Grafana
+// ====================================================================
+let cli = null;
+function setConn(s, txt) {
+  $('pill').dataset.s = s; $('pillTxt').textContent = txt;
+  const p2 = $('pill2'); if (p2) { p2.dataset.s = s; p2.innerHTML = `<i></i>${esc(txt)}`; }
+}
+
+function conectar() {
+  if (cli) { const c = cli; cli = null; c.end(true); }
+  if (!window.mqtt) { setConn('error', 'Falta la librería MQTT'); return; }
+  setConn('conectando', 'Conectando…');
+  try {
+    cli = mqtt.connect(cfg.broker, {clientId:'app-huerto-' + Math.random().toString(16).slice(2, 10), reconnectPeriod:5000, connectTimeout:10000});
+  } catch (e) { cli = null; setConn('error', 'Bróker no válido'); return; }
+  const yo = cli;
+  cli.on('connect', () => {
+    setConn('ok', 'Conectada');
+    yo.subscribe([cfg.temaDatos, cfg.temaCasa, cfg.temaAlertas, cfg.temaTipos, cfg.temaPersonas, cfg.temaInfo], {qos:1});
+    // Jardín nuevo: se publica su nombre, su lista vacía y el icono de quien lo crea
+    if (pendiente && pendiente.nuevo) {
+      cfg.grafana = ''; publicarInfo();
+      yo.publish(cfg.temaCasa, '[]', {retain:true, qos:1});
+      personas = {[pendiente.nombre]:pendiente.icono}; publicarPersonas(); pendiente = null;
+    } else if (pendiente) {
+      // Persona que entra en un jardín: se espera a recibir los iconos de los demás antes de añadir el suyo
+      setTimeout(() => { if (pendiente) { if (pendiente.icono) { personas[pendiente.nombre] = pendiente.icono; publicarPersonas(); } pendiente = null; } }, 1500);
+    }
+    // Autorreparación: si el bróker ha perdido los datos retenidos del jardín, este móvil vuelve a publicar su copia
+    recibidosRet = new Set();
+    setTimeout(() => {
+      if (cli !== yo || !yo.connected || !cfg.jardin) return;
+      if (!recibidosRet.has(cfg.temaInfo) && cfg.jardinNombre) publicarInfo();
+      if (!recibidosRet.has(cfg.temaCasa) && casa.length) yo.publish(cfg.temaCasa, JSON.stringify(casa), {retain:true, qos:1});
+      if (!recibidosRet.has(cfg.temaPersonas) && Object.keys(personas).length) yo.publish(cfg.temaPersonas, JSON.stringify(personas), {retain:true, qos:1});
+    }, 4000);
+  });
+  cli.on('reconnect', () => cli === yo && setConn('conectando', 'Reconectando…'));
+  cli.on('error', () => cli === yo && setConn('error', 'Error de conexión'));
+  cli.on('offline', () => cli === yo && setConn('error', 'Sin conexión'));
+  cli.on('message', (tema, buf) => {
+    recibidosRet.add(tema);
+    // Un mensaje retenido vacío significa que alguien ha borrado esos datos («Empezar de cero»)
+    if (buf.length === 0) {
+      if (tema === cfg.temaCasa) { casa = []; guardar('huerto.casa', casa); }
+      else if (tema === cfg.temaTipos) { tiposPropios = {}; guardar('huerto.tipos', tiposPropios); actualizarSelectorTipos(); pintarListaTipos(); }
+      else if (tema === cfg.temaPersonas) { personas = {}; guardar('huerto.personas', personas); }
+      refrescar(); return;
+    }
+    let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
+    if (tema === cfg.temaCasa) recibirCasa(d);
+    else if (tema === cfg.temaAlertas) recibirAlerta(d);
+    else if (tema === cfg.temaTipos) recibirTipos(d);
+    else if (tema === cfg.temaPersonas) recibirPersonas(d);
+    else if (tema === cfg.temaInfo) {
+      if (d && d.nombre) cfg.jardinNombre = String(d.nombre).slice(0, 40);
+      if (d && typeof d.grafana === 'string' && (d.grafana === '' || /^https?:\/\//.test(d.grafana))) cfg.grafana = d.grafana.slice(0, 500);
+      recordarJardin(); refrescar();
+    }
+    else if (tema === cfg.temaDatos) recibirDato(d);
+  });
+}
+
+// Un mensaje del ESP32: {"id":"uo295515","timestamp":...,"humedad_suelo_pct":61,...}
+function recibirDato(d, demo = false) {
+  if (!d || typeof d !== 'object' || !d.id) return;
+  const sensor = String(d.id).slice(0, 40);
+  vistos.add(sensor);
+  const t = Date.now();
+  const lect = {t, suelo:+d.humedad_suelo_pct, lux:+d.luz_lux, temp:+d.temperatura_c, hum:+d.humedad_aire_pct, pres:+d.presion_hpa};
+  const L = lecturas[sensor] || (lecturas[sensor] = {hist:[]});
+  L.d = lect; L.t = t; L.demo = demo;
+  L.hist.push(lect); if (L.hist.length > 720) L.hist.shift();
+  refrescar();
+}
+
+// La lista de la casa llega como mensaje retenido: así todos los móviles ven lo mismo
+function recibirCasa(d) {
+  if (!Array.isArray(d)) return;
+  casa = d.filter(p => p && p.id && p.planta && p.sensor).slice(0, 500).map(p => ({
+    id:String(p.id).slice(0, 30), planta:String(p.planta).slice(0, 40), tipo:String(p.tipo || 'interior').slice(0, 30),
+    sensor:String(p.sensor).slice(0, 40), cuida:String(p.cuida || '').slice(0, 30)}));
+  guardar('huerto.casa', casa); refrescar();
+}
+function publicarCasa() {
+  guardar('huerto.casa', casa);
+  if (cli && cli.connected) cli.publish(cfg.temaCasa, JSON.stringify(casa), {retain:true, qos:1});
+  refrescar();
+}
+
+// «Empezar de cero». Pide un segundo toque para confirmar.
+// En MQTT, para borrar un mensaje retenido se publica un mensaje vacío con retain en ese tema.
+let resetArmado = null;
+function empezarDeCero(boton) {
+  const todo = boton.dataset.reset === 'todo';
+  if (resetArmado !== boton) {
+    resetArmado = boton;
+    const txt = boton.textContent; boton.textContent = 'Pulsa otra vez para confirmar';
+    setTimeout(() => { if (resetArmado === boton) { resetArmado = null; boton.textContent = txt; } }, 5000);
+    return;
+  }
+  resetArmado = null;
+  if (todo) {
+    if (!cli || !cli.connected) { $('eReset').textContent = 'No hay conexión con el bróker: conéctate antes de borrar el jardín.'; return; }
+    for (const t of [cfg.temaCasa, cfg.temaTipos, cfg.temaPersonas, cfg.temaInfo]) cli.publish(t, '', {retain:true, qos:1});
+  }
+  $('eReset').textContent = 'Borrando…';
+  setTimeout(() => {
+    if (cli) { const c = cli; cli = null; c.end(true); }   // que ningún mensaje que llegue ahora cambie nada
+    const quedan = cfg.jardines.filter(j => j.cod !== cfg.jardin);
+    cfg = {...cfg, jardin:'', jardinNombre:'', nombre:'', jardines:quedan};
+    guardar('huerto.cfg', cfg);
+    try { ['huerto.casa', 'huerto.tipos', 'huerto.personas'].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    location.hash = ''; location.reload();
+  }, 1000);
+}
+
+// Los iconos de cada persona viajan por MQTT (mensaje retenido): {"Ana":"flor","Carlos":"cactus"}
+function recibirPersonas(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+  const limpias = {};
+  for (const [n, v] of Object.entries(d).slice(0, 200)) { const a = normAvatar(v); if (a) limpias[String(n).slice(0, 30)] = a; }
+  personas = limpias; guardar('huerto.personas', personas); recordarJardin();
+  // Si alguien acaba de entrar en el jardín, se añade su icono sin borrar los de los demás
+  if (pendiente && !pendiente.nuevo) { if (pendiente.icono && JSON.stringify(personas[pendiente.nombre]) !== JSON.stringify(normAvatar(pendiente.icono))) { personas[pendiente.nombre] = pendiente.icono; publicarPersonas(); } pendiente = null; }
+  refrescar();
+}
+// Datos generales del jardín: su nombre y el enlace de Grafana
+function publicarInfo() {
+  guardar('huerto.cfg', cfg);
+  if (cli && cli.connected) cli.publish(cfg.temaInfo, JSON.stringify({nombre:cfg.jardinNombre, grafana:cfg.grafana || ''}), {retain:true, qos:1});
+}
+function publicarPersonas() {
+  guardar('huerto.personas', personas); recordarJardin();
+  if (cli && cli.connected) cli.publish(cfg.temaPersonas, JSON.stringify(personas), {retain:true, qos:1});
+  refrescar();
+}
+
+// Los tipos creados por los usuarios también viajan por MQTT (mensaje retenido)
+function recibirTipos(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return;
+  const ok = v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+  const limpios = {};
+  for (const [k, t] of Object.entries(d).slice(0, 100)) {
+    if (!t || !t.nombre || !ok(t.suelo) || !ok(t.luz) || !ok(t.temp) || TIPOS_BASE[k]) continue;
+    limpios[String(k).slice(0, 30)] = {nombre:String(t.nombre).slice(0, 40), suelo:t.suelo, luz:t.luz, temp:t.temp, fuente:String(t.fuente || '').slice(0, 200)};
+  }
+  tiposPropios = limpios; guardar('huerto.tipos', tiposPropios);
+  actualizarSelectorTipos(); pintarListaTipos(); refrescar();
+}
+// Si el formulario de añadir planta está abierto, actualiza el desplegable sin borrar lo escrito
+function actualizarSelectorTipos() {
+  const sel = $('aTipo'); if (!sel) return;
+  const elegido = sel.value;
+  sel.innerHTML = Object.entries(todosTipos()).map(([k, t]) => `<option value="${esc(k)}">${esc(t.nombre)}</option>`).join('');
+  sel.value = todosTipos()[elegido] ? elegido : 'interior';
+}
+function publicarTipos() {
+  guardar('huerto.tipos', tiposPropios);
+  if (cli && cli.connected) cli.publish(cfg.temaTipos, JSON.stringify(tiposPropios), {retain:true, qos:1});
+  refrescar();
+}
+
+// Alertas de Grafana (punto de contacto MQTT, formato JSON por defecto)
+function recibirAlerta(d) {
+  const lista = Array.isArray(d.alerts) ? d.alerts : [];
+  for (const a of lista) {
+    const lab = a.labels || {}, sensor = String(lab.sensor || lab.id || '*');
+    const nombre = String(lab.alertname || 'Alerta').slice(0, 60);
+    const texto = String((a.annotations && (a.annotations.summary || a.annotations.description)) || 'Revisa la planta').slice(0, 200);
+    if (a.status === 'firing') {
+      const desde = a.startsAt ? new Date(a.startsAt).toLocaleString('es-ES', {hour:'2-digit', minute:'2-digit', day:'numeric', month:'short'}) : 'ahora';
+      (alertas[sensor] || (alertas[sensor] = {}))[nombre] = {texto, desde};
+    } else if (alertas[sensor]) delete alertas[sensor][nombre];
+  }
+  refrescar();
+}
+
+// ====================================================================
+// 8. SENSORES SIMULADOS (opcional, para enseñar una casa con varias plantas)
+// No se publican en el bróker: solo existen en esta app.
+// ====================================================================
+const SIM = [{id:'simulado-1', suelo:22, base:20}, {id:'simulado-2', suelo:58, base:22}];
+function simular() {
+  if (!cfg.demo) return;
+  const h = new Date().getHours() + new Date().getMinutes() / 60;
+  const dia = Math.max(0, Math.sin(Math.PI * (h - 8.8) / 9));
+  for (const s of SIM) {
+    s.suelo = Math.max(0, s.suelo - 0.05 + (Math.random() - .5) * .4);
+    recibirDato({id:s.id, humedad_suelo_pct:s.suelo, luz_lux:Math.round(6000 * dia * (0.7 + Math.random() * .3) + 5),
+      temperatura_c:s.base + 2 * dia + (Math.random() - .5) * .3, humedad_aire_pct:52 + (Math.random() - .5) * 2, presion_hpa:1018}, true);
+  }
+}
+setInterval(simular, 20000);
+setInterval(() => { if (vista.startsWith('planta-') || vista === 'lista' || vista === 'casa') refrescar(); }, 30000);  // actualiza "hace X min"
+
+// ====================================================================
+// 9. ARRANQUE
+// ====================================================================
+pintar();
+simular();
+conectar();
+revisarInvitacion();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
